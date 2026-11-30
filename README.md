@@ -10,6 +10,18 @@
 
 手机可使用 HTTPS 或可信局域网 HTTP。HTTP 会明文传输密钥，首次连接时会提示确认。Android 17 访问局域网需允许本地网络权限。Android Studio 模拟器可用 `http://10.0.2.2:7745` 访问宿主机的默认服务。
 
+## 截图
+
+以下截图使用虚构的版画工作室库存。
+
+| 物品列表 | 物品详情 |
+| :---: | :---: |
+| <img src="docs/screenshots/items.webp" alt="物品列表，显示示例藏品的缩略图、存放地点和数量" width="310"> | <img src="docs/screenshots/item-details.webp" alt="潮汐丝网版画的详情，包含完整地点路径、标签、描述和图片" width="310"> |
+
+| 展开的地点树 | 点击加号后的新增菜单 |
+| :---: | :---: |
+| <img src="docs/screenshots/locations.webp" alt="地点树展开至版画工作室、版画柜和平放抽屉" width="310"> | <img src="docs/screenshots/add-menu.webp" alt="底部加号展开扇形菜单，提供新增物品、新增地点和新增标签三个入口" width="310"> |
+
 ## 本地开发与构建
 
 使用带 TypeScript 类型擦除支持的 Node.js（22.18 或更高版本）、npm、JDK 17 或 21 和 Android SDK。设置 `JAVA_HOME`、`ANDROID_HOME`，安装 SDK Platform 37 和 Build Tools 37，并接受 SDK 许可证。构建脚本还会使用 Bash、OpenSSL 和 JDK 自带的 keytool。
