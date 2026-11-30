@@ -30,6 +30,17 @@ adb install -r dist/homebox.apk
 
 首次构建会在 `.signing/` 生成此项目的私有签名。请单独备份整个目录，以便后续安装覆盖更新。该目录已加入 Git 忽略列表。Android 工程由 Expo prebuild 生成，原生配置集中在 `app.json`。
 
+## GitHub Release 发布
+
+发布正式版或预发布版后，GitHub Actions 会检出该标签的代码、运行检查、构建并验证签名，然后将 `homebox.apk` 附加到本次 Release。发布标签应包含工作流文件。
+
+在仓库的 **Settings → Secrets and variables → Actions** 中添加以下 Repository secrets。发布 keystore 使用 PKCS12 格式，密钥别名为 `homebox`，密钥和 keystore 使用同一密码。
+
+| Secret 名称 | 值 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 发布 keystore 文件的单行 Base64 编码 |
+| `ANDROID_KEYSTORE_PASSWORD` | 发布 keystore 的密码 |
+
 ## 接口与范围
 
 适配具有用户 API Key、`/api/v1/entities`、`/entity-types`、`/tags` 的 Home Box 后端。首次连接默认使用服务器返回的第一个集合。在「设置 → 当前集合」中可以切换，重新打开应用会恢复上次选择。物品支持增删改查，地点和标签支持浏览与新建。数据读写要求能够连接服务器；断网时保留已保存的连接信息。照片上传失败后，可以在当前保存结果页单独重试。
