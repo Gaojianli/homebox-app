@@ -1,5 +1,7 @@
 # Home Box Android
 
+**简体中文** · [English](README.en.md)
+
 连接自托管 Home Box 的中文 Android 客户端。底部中央的加号提供新增物品、地点和标签三个入口，物品支持搜索、拍照、相册、编辑和删除。
 
 ## 首次连接
