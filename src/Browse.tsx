@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
-import { Button, Chip, IconButton, Menu, Searchbar, Text } from 'react-native-paper';
+import { Chip, IconButton, Menu, Searchbar, Text } from 'react-native-paper';
 import { SavedPhotos } from './SavedPhotos';
+import { ItemPages } from './itemPages';
 import { PlaceTree } from './PlaceTree';
 import { HomeBox, type Entity, type Named, type Place, type Summary } from './api';
 import { ActionFab, confirmItemRemoval, c, errorText, ErrorLine, Header, Icon, s, Status, useLoad } from './ui';
@@ -29,43 +30,38 @@ function Thumbnail({ api, item }: { api: HomeBox; item: Summary }) {
 }
 export function Items({
   api,
-  query,
-  search,
-  page,
-  move,
+  active,
+  revision,
   select,
   place,
   tag,
   back,
 }: {
   api: HomeBox;
-  query: string;
-  search: (q: string) => void;
-  page: number;
-  move: (n: number) => void;
+  active: boolean;
+  revision: number;
   select: (item: string) => void;
   place?: Place;
   tag?: Named;
   back?: () => void;
 }) {
-  const [input, setInput] = useState(query);
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (input !== query) search(input);
-    }, 280);
+    const timer = setTimeout(() => setQuery(input.trim()), 280);
     return () => clearTimeout(timer);
-  }, [input, query, search]);
+  }, [input]);
   const placeId = place?.id;
   const tagId = tag?.id;
-  const result = useLoad(useCallback(() => api.items(query.trim(), page, placeId, tagId), [api, query, page, placeId, tagId]));
+  const pages = useMemo(() => new ItemPages(page => api.items(query, page, placeId, tagId)),
+    [api, query, placeId, tagId, revision]);
+  const result = useSyncExternalStore(pages.subscribe, pages.snapshot);
   useEffect(() => {
-    if (result.data && !result.data.items?.length && page > 1) move(page - 1);
-  }, [result.data, page, move]);
-  const data = result.data?.items ?? [];
-  const pages = Math.max(1, Math.ceil((result.data?.total ?? 0) / 30));
+    if (active && pages.snapshot().total === undefined) void pages.more();
+  }, [active, pages]);
   return (
     <View style={s.fill}>
-      <Header title={tag?.name ?? place?.name ?? '物品'} back={back} action={result.data && <Chip compact>{result.data.total} 件</Chip>} />
+      <Header title={tag?.name ?? place?.name ?? '物品'} back={back} action={result.total !== undefined && <Chip compact>{result.total} 件</Chip>} />
       <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
         {place && place.depth > 0 && <Text style={[s.subtitle, { marginBottom: 8 }]}>{place.path}</Text>}
         <Searchbar
@@ -77,14 +73,19 @@ export function Items({
         />
       </View>
       <FlatList
-        data={data}
+        key={JSON.stringify([query, placeId, tagId, revision])}
+        data={result.items}
         keyExtractor={(i) => i.id}
         contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24, gap: 8 }}
         keyboardShouldPersistTaps="handled"
-        refreshing={result.loading}
-        onRefresh={result.retry}
+        refreshing={result.loading === 'refresh' && result.items.length > 0}
+        onRefresh={pages.refresh}
+        onEndReached={active && input.trim() === query ? pages.more : undefined}
+        onEndReachedThreshold={0.4}
         ListEmptyComponent={
-          <Status {...result} empty={query ? '没有匹配的物品' : tag ? '这个标签下还没有物品' : place ? '这个地点还没有物品' : '库存为空，点下方加号新增物品'} />
+          <Status loading={result.loading === 'refresh' || (result.total === undefined && !result.error)}
+            error={result.error} retry={pages.retry}
+            empty={query ? '没有匹配的物品' : tag ? '这个标签下还没有物品' : place ? '这个地点还没有物品' : '库存为空，点下方加号新增物品'} />
         }
         renderItem={({ item }) => (
           <Pressable
@@ -108,19 +109,9 @@ export function Items({
           </Pressable>
         )}
         ListFooterComponent={
-          result.data && pages > 1 ? (
-            <View style={[s.row, { justifyContent: 'center', marginTop: 10 }]}>
-              <Button disabled={page <= 1} onPress={() => move(page - 1)}>
-                上一页
-              </Button>
-              <Text>
-                {page} / {pages}
-              </Text>
-              <Button disabled={page >= pages} onPress={() => move(page + 1)}>
-                下一页
-              </Button>
-            </View>
-          ) : undefined
+          result.items.length > 0 && (result.loading === 'append' || result.error)
+            ? <Status loading={result.loading === 'append'} error={result.error} retry={pages.retry} />
+            : undefined
         }
       />
     </View>

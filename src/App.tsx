@@ -17,23 +17,6 @@ type Page =
   | { screen: 'tag'; tag: Named; key: number }
   | { screen: 'details'; id: string }
   | { screen: 'editor'; kind: Kind; original?: Entity };
-function useItemFilters() {
-  const [query, setQuery] = useState('');
-  const [number, setNumber] = useState(1);
-  const search = useCallback((value: string) => {
-    setQuery(value);
-    setNumber(1);
-  }, []);
-  return { query, search, page: number, move: setNumber };
-}
-
-function TagItems({ api, tag, select, back, revision }: {
-  api: HomeBox; tag: Named; select: (id: string) => void; back: () => void; revision: number;
-}) {
-  const filters = useItemFilters();
-  return <Items key={revision} api={api} tag={tag} select={select} back={back} {...filters} />;
-}
-
 function Workspace({
   connection,
   collection,
@@ -98,8 +81,6 @@ function Workspace({
   const [open, setOpen] = useState(false);
   const [expired, setExpired] = useState(false);
   const [itemRevision, setItemRevision] = useState(0);
-  const inventory = useItemFilters();
-  const location = useItemFilters();
   const api = useMemo(
     () =>
       new HomeBox(connection, () => {
@@ -185,7 +166,7 @@ function Workspace({
           const visible = home && (current || screen === outgoing);
           const keepTree = current && screen === 'places' && stack.some(entry => entry.screen === 'place');
           const keepTags = current && screen === 'tags' && stack.some(entry => entry.screen === 'tag');
-          if (!visible && !keepTree && !keepTags) return null;
+          if (!visible && screen !== 'items' && !keepTree && !keepTags) return null;
           const translateX = home && outgoing ? tabProgress.interpolate({
             inputRange: [0, 1], outputRange: current ? [distance, 0] : [0, -distance],
           }) : 0;
@@ -194,13 +175,10 @@ function Workspace({
               importantForAccessibility={current && visible ? 'auto' : 'no-hide-descendants'}
               style={[StyleSheet.absoluteFill, s.fill, { display: visible ? 'flex' : 'none', transform: [{ translateX }] }]}>
               {screen === 'items' && (
-                <Items api={api} {...inventory} select={id => push({ screen: 'details', id })} />
+                <Items api={api} active={home && current} revision={itemRevision} select={id => push({ screen: 'details', id })} />
               )}
               {screen === 'places' && (
-                <Places api={api} open={place => {
-                  location.search('');
-                  push({ screen: 'place', place });
-                }} />
+                <Places api={api} open={place => push({ screen: 'place', place })} />
               )}
               {screen === 'tags' && <Tags api={api} openTag={openTag} />}
               {screen === 'settings' && (
@@ -209,14 +187,13 @@ function Workspace({
             </Animated.View>
           );
         })}
-        {page.screen === 'place' && (
-          <Items api={api} place={page.place} back={back} {...location}
-            select={(id) => push({ screen: 'details', id })} />
-        )}
-        {stack.map(entry => entry.screen === 'tag' && (
-          <View key={entry.key} style={entry === page ? s.fill : { display: 'none' }}>
-            <TagItems api={api} tag={entry.tag} revision={itemRevision} back={back}
-              select={(id) => push({ screen: 'details', id })} />
+        {stack.map(entry => (entry.screen === 'tag' || entry.screen === 'place') && (
+          <View key={entry.screen === 'tag' ? entry.key : 'place-' + entry.place.id}
+            style={entry === page ? s.fill : { display: 'none' }}>
+            <Items api={api} active={entry === page} revision={itemRevision} back={back}
+              place={entry.screen === 'place' ? entry.place : undefined}
+              tag={entry.screen === 'tag' ? entry.tag : undefined}
+              select={id => push({ screen: 'details', id })} />
           </View>
         ))}
       </View>
